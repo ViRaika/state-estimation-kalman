@@ -1,0 +1,266 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+\title{\textbf{1D State Estimation from First Principles:\\
+Dead Reckoning and the Optimal Linear Combination of Noisy Estimates}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent This note derives, from first principles, the optimal way to combine
+two independent noisy estimates of a moving object's position: a propagated
+dead-reckoning estimate and a direct noisy measurement. No control theory or
+Bayesian filtering is assumed; everything follows from linear algebra (Strang)
+and elementary probability (Blitzstein, Stat110). The result is structurally
+identical to a one-dimensional Kalman gain, arrived at without reference to
+the Kalman filter literature.
+\end{abstract}
+
+\section{Motivation}
+
+Consider an object moving with constant velocity in one dimension, whose true
+position is not directly observable. Two sources of information are
+available: an onboard motion model (dead reckoning) and a noisy external
+sensor (a measurement). Both are individually imperfect. The question this
+note answers is simple to state and not obvious to answer without derivation:
+\emph{given two unbiased but differently-uncertain estimates of the same
+quantity, how should they be combined?}
+
+\section{Setting Up the Problem}
+
+\subsection{The deterministic motion model}
+
+Let $x_n$ denote the true position at discrete step $n$, with constant
+velocity $v$ and timestep $\Delta t$. The recurrence is immediate:
+\[
+x_{n+1} = x_n + v\,\Delta t, \qquad x_n = x_1 + (n-1)v\,\Delta t.
+\]
+This is dead reckoning's core idea: position is computed by integrating a
+motion model forward, with no external correction.
+
+\subsection{State-space form}
+
+Writing the state as $X_n = \begin{bmatrix} x_n \\ v_n \end{bmatrix}$, the
+recurrence becomes $X_{n+1} = A X_n$ with
+\[
+A = \begin{bmatrix} 1 & \Delta t \\ 0 & 1 \end{bmatrix}.
+\]
+$A$ is a shear matrix with both eigenvalues equal to $1$: it neither grows
+nor decays the state, it only shifts position by $v \Delta t$ at each step.
+This is the correct matrix for constant-velocity motion, and notably
+\emph{not} the Fibonacci-style matrix $\begin{bmatrix}2&-1\\1&0\end{bmatrix}$
+that was an early, incorrect guess in this derivation's development (see
+Section~\ref{sec:process}).
+
+\subsection{Two independent error sources}
+
+In practice $v$ is itself measured, with error:
+\[
+v_{\text{measured}} = v_{\text{true}} + \delta v, \qquad \delta v \sim
+\mathcal{N}(0, \sigma_v^2).
+\]
+The resulting dead-reckoning position estimate is
+\[
+\hat{x}_{DR,n} = x_1 + (n-1)\,v_{\text{measured}}\,\Delta t,
+\]
+and its error relative to the true position is
+\[
+e_{DR,n} = (n-1)\,\Delta t\,\delta v.
+\]
+Separately, a direct position sensor provides
+\[
+z_n = x_n + e_{x,n}, \qquad e_{x,n} \sim \mathcal{N}(0,\sigma_x^2),
+\]
+independent of $\delta v$.
+
+\section{Variance of the Dead-Reckoning Estimate}
+
+Since $\delta v$ is fixed once at $n=1$ and then scaled by $(n-1)\Delta t$ at
+every subsequent step, and using $\mathrm{Var}(aX) = a^2\mathrm{Var}(X)$:
+\[
+\mathrm{Var}(e_{DR,n}) = (n-1)^2 \Delta t^2 \sigma_v^2.
+\]
+If the initial position itself also carries measurement noise
+$\sigma_x^2$ (from the same class of sensor used for $z_n$), the total
+dead-reckoning variance is
+\[
+\boxed{\mathrm{Var}(x_{DR,n}) = \sigma_x^2 + (n-1)^2 \Delta t^2 \sigma_v^2.}
+\]
+This variance \emph{grows quadratically} with $n$, the signature of dead
+reckoning drift: a single bad velocity reading compounds forever, because
+there is no mechanism to correct it.
+
+By contrast, the measurement variance is constant for all $n$:
+\[
+\mathrm{Var}(z_n) = \sigma_x^2.
+\]
+
+\section{Optimal Linear Combination}
+\label{sec:combination}
+
+Both $x_{DR,n}$ and $z_n$ are unbiased estimators of $x_n$:
+\[
+\mathbb{E}[x_{DR,n}] = \mathbb{E}[z_n] = x_n.
+\]
+Consider a convex combination
+\[
+\hat{x}_n = \alpha\, x_{DR,n} + (1-\alpha)\, z_n, \qquad \alpha \in [0,1].
+\]
+Since the two estimates are independent,
+\[
+\mathrm{Var}(\hat{x}_n) = \alpha^2 \mathrm{Var}(x_{DR,n}) + (1-\alpha)^2
+\mathrm{Var}(z_n).
+\]
+Differentiating with respect to $\alpha$ and setting the result to zero:
+\[
+2\alpha\,\mathrm{Var}(x_{DR,n}) - 2(1-\alpha)\,\mathrm{Var}(z_n) = 0
+\;\;\Longrightarrow\;\;
+\alpha^\star = \frac{\mathrm{Var}(z_n)}{\mathrm{Var}(z_n) +
+\mathrm{Var}(x_{DR,n})}.
+\]
+This is the central result of the derivation:
+\[
+\boxed{\alpha^\star = \frac{\mathrm{Var}(z_n)}{\mathrm{Var}(z_n) +
+\mathrm{Var}(x_{DR,n})}, \qquad
+1-\alpha^\star = \frac{\mathrm{Var}(x_{DR,n})}{\mathrm{Var}(z_n) +
+\mathrm{Var}(x_{DR,n})}.}
+\]
+The weight on each estimate is proportional to the variance of the
+\emph{other} one, the noisier source is trusted less, automatically, and at
+$n=1$ both variances equal $\sigma_x^2$, giving $\alpha^\star = 0.5$: equal
+trust, exactly as intuition demands with no other information available.
+As $n$ grows, $\mathrm{Var}(x_{DR,n}) \to \infty$ and $\alpha^\star \to 0$:
+the optimal estimator abandons dead reckoning entirely in favor of fresh
+measurements.
+
+\subsection{Combined variance}
+
+Substituting $\alpha^\star$ back in:
+\[
+\mathrm{Var}(\hat{x}_n) = \frac{\mathrm{Var}(z_n)\,
+\mathrm{Var}(x_{DR,n})}{\mathrm{Var}(z_n) + \mathrm{Var}(x_{DR,n})}.
+\]
+This is the harmonic-mean-type combination familiar from independent
+measurement theory: $\mathrm{Var}(\hat{x}_n)$ is always strictly smaller
+than \emph{either} individual variance, so the combined estimate is
+provably better than trusting either source alone.
+
+\section{Connection to the Kalman Filter}
+
+The weighting derived in Section~\ref{sec:combination} is, up to notation,
+the steady-state form of a one-dimensional Kalman gain. No filtering theory,
+recursive Bayesian update, or control-theoretic machinery was assumed to
+reach it, and it follows directly from minimizing variance of a linear
+combination of two independent unbiased estimators, a pure
+Stat110/Strang argument. This is intentional: the goal of this project was
+to discover the structure of optimal estimation before encountering its
+standard name.
+
+\section{Derivation Process: First-Principles Notes}
+\label{sec:process}
+
+This section documents the actual reasoning path taken, including a wrong
+turn, since the corrections are as informative as the final result.
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Initial (incorrect) matrix guess.} The derivation began with
+  $A = \begin{bmatrix}2&-1\\1&0\end{bmatrix}$, borrowed from a Fibonacci-style
+  recurrence in Strang. This matrix has both eigenvalues equal to $1$, which
+  is a coincidental structural similarity to the correct answer, but it does
+  not describe constant-velocity motion, it was the wrong recurrence
+  entirely. (In hindsight, this matrix was taken to be deterministic on the
+  first attempt, by accident, before the actual recurrence was worked out.)
+
+  \item \textbf{Conflating two error sources.} An early attempt modeled all
+  error as $e_n = A^n e_0$, a single random seed propagated forward
+  deterministically. This is incomplete: real sensors contribute
+  \emph{fresh} independent noise at every step, not just at $n=0$. The
+  correct model separates propagated error (from one bad initial velocity
+  reading) from fresh per-step measurement noise.
+
+  \item \textbf{Correcting the inversion.} A natural but flawed instinct was
+  to write $x_{\text{true}} = x_{\text{measured}} - e_n$ and treat this as
+  solvable. Since $e_n$ is unobservable, this equation cannot be inverted
+  directly; the resolvable quantity is instead $\mathbb{E}[x_{\text{true}}]
+  = x_{\text{measured}}$, since $\mathbb{E}[e_n] = 0$.
+
+  \item \textbf{Deriving $\alpha^\star$.} The optimal weight was first
+  guessed incorrectly as $\alpha = \mathrm{Var}(x_{\text{meas}}) /
+  \mathrm{Var}(x_{DR})$ (without the sum in the denominator, essentially a
+  guess made without working through the calculus first). A sanity check
+  against edge cases, namely what $\alpha$ should do as one variance grows
+  unboundedly, revealed the error immediately, since the guessed
+  expression is unbounded rather than constrained to $[0,1]$. Redoing the
+  calculus carefully recovered the correct, bounded expression.
+\end{enumerate}
+
+\section{Simulation}
+
+A numerical simulation (\texttt{src/simulation.py}) generates synthetic
+ground truth, noisy measurements, and a dead-reckoning trajectory using the
+above model, with $\sigma_x = 1.0$, $\sigma_v = 0.05$, $\Delta t = 1$, over
+$100$ steps. Figures~\ref{fig:position} through \ref{fig:alpha} show the resulting
+position trajectories, residuals with $2\sigma$ confidence bands, variance
+growth, and the optimal weighting $\alpha^\star$ over time.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../figures/fig1_position.pdf}
+  \caption{True position, noisy measurements, dead-reckoning estimate, and
+  the optimally combined estimate.}
+  \label{fig:position}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../figures/fig2_residuals.pdf}
+  \caption{Residuals (estimate minus true position) with $2\sigma$
+  confidence bands. The dead-reckoning error visibly drifts outside its own
+  band over time; the combined estimate remains tightly bounded throughout.}
+  \label{fig:residuals}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../figures/fig3_variance.pdf}
+  \caption{Variance of each estimator over time. Dead-reckoning variance
+  grows quadratically; measurement variance is flat; the combined estimate's
+  variance remains below both.}
+  \label{fig:variance}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../figures/fig4_alpha.pdf}
+  \caption{Optimal weight $\alpha^\star$ on the dead-reckoning estimate over
+  time. Starts at $0.5$ (equal trust) and decays toward $0$ as dead
+  reckoning drifts.}
+  \label{fig:alpha}
+\end{figure}
+
+\section{Prerequisites Used}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Linear algebra (Strang):} vectors, matrix multiplication,
+  linear transformations, eigenvalues (used only for interpretation, not the
+  core derivation).
+  \item \textbf{Probability (Stat110):} random variables, linearity of
+  expectation, $\mathrm{Var}(aX) = a^2\mathrm{Var}(X)$, variance of sums of
+  independent random variables, unbiased estimators.
+  \item \textbf{Physics:} elementary kinematics, $x_{n+1} = x_n + v\Delta t$.
+\end{itemize}
+
+No control theory, signal processing, Bayesian filtering, or machine
+learning was assumed at any point in the derivation.
+
+\end{document}
