@@ -1,7 +1,7 @@
 # 1D State Estimation from First Principles
 
 Dead reckoning vs. optimal estimation, derived without assuming any prior
-knowledge of control theory, signal processing, or Bayesian filtering —
+knowledge of control theory, signal processing, or Bayesian filtering,
 built entirely from **Strang Linear Algebra** + **Stat110 Probability**.
 
 Full derivation, including the wrong turns along the way: [`paper/main.pdf`](paper/main.pdf)
@@ -13,13 +13,13 @@ Full derivation, including the wrong turns along the way: [`paper/main.pdf`](pap
 **As a navigation / GNC problem:** dead reckoning accumulates drift from a
 single bad velocity reading because there's no external correction. This
 project derives, from scratch, the optimal way to fuse a propagated
-estimate with a fresh noisy measurement — structurally identical to a
+estimate with a fresh noisy measurement, structurally identical to a
 one-dimensional Kalman gain, arrived at independently.
 
 **As a statistical modeling problem:** given two independent, unbiased,
 differently-uncertain estimators of the same unknown, what's the
 minimum-variance linear combination? This is a pure variance-minimization
-argument over noisy observations — no different in spirit from combining
+argument over noisy observations, no different in spirit from combining
 noisy estimates in any applied statistics setting.
 
 ## Result
